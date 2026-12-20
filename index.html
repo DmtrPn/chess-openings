@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Дебютный справочник</title>
+<meta name="theme-color" content="#4a3020" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#2a1d14" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Дебюты">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="claude:search" content="Интерактивный справочник шахматных дебютов: 70 репертуаров за белых и за чёрных с пояснением каждого хода на доске, рейтингом популярности и сложности, концептуальным описанием сути дебюта, побочными вариантами и типичными ошибками. Есть ловушки, тренировка с интервальным повторением и сборщик репертуара.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Onest:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14110e);--ink:light-dark(#17140f,#efe9e2);--mute:light-dark(#6b6259,#a89d91);--band:light-dark(#4a3020,#2a1d14);--surf:light-dark(#f5f0ea,#211a14);--line:light-dark(#e4dbd0,#3a2f25);--acc:#ff5a36;--ok:#2e9b57;--side:#2f6fdb;--lt:#efd9b4;--dk:#b3865c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{--sl:max(16px,env(safe-area-inset-left));--sr:max(16px,env(safe-area-inset-right));--hh:calc(52px + env(safe-area-inset-top));--nh:calc(58px + env(safe-area-inset-bottom));--bh:calc(100dvh - var(--hh) - var(--nh) - 96px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Onest,system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+h1,h2,h3{font-family:Unbounded,Onest,sans-serif;line-height:1.1;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-view="board">
+
+<style>
+header{flex:none;background:var(--band);color:#fff;padding-top:env(safe-area-inset-top)}
+header .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;height:52px;padding-inline:var(--sl) var(--sr)}
+header h1{font-size:20px;white-space:nowrap}
+header p{margin:0;color:#e9d8c6;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#prog{font-weight:700;color:#fff}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.catbtn{display:none;flex:none;place-items:center;width:36px;height:36px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font-size:18px;line-height:1}
+.catbtn:hover{background:rgba(255,255,255,.22)}
+@media(min-width:1100px){.catbtn{display:grid}}
+@media(max-width:560px){header h1{font-size:15px}#hcount,#hsep{display:none}header p{font-size:12px}}
+@media(max-height:500px) and (orientation:landscape){:root{--hh:0px}header{display:none}}
+</style>
+<header><div class="bar"><div class="brand"><button id="bCat" class="catbtn" aria-expanded="true" aria-controls="cat" aria-label="Свернуть каталог" title="Свернуть каталог  [">☰&#xFE0E;</button><h1>Дебютный справочник</h1></div><p><span id="hcount">70 дебютов</span><span id="hsep"> · </span><span id="prog"></span></p></div></header>
+
+<style>
+main.app{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+#viewer,#cat{grid-area:1/1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px var(--sr) 24px var(--sl)}
+body[data-view=board] #cat,body[data-view=cat] #viewer{visibility:hidden}
+@media(min-width:1100px){
+  :root{--nh:0px}
+  main.app{grid-template-columns:clamp(300px,27vw,380px) minmax(0,1fr)}
+  main.app:has(#map){grid-template-columns:minmax(540px,46vw) minmax(0,1fr)}
+  #cat{grid-area:1/1;border-right:1px solid var(--line);padding:16px}
+  #viewer{grid-area:1/2;padding:16px 24px 24px}
+  body[data-view] #cat,body[data-view] #viewer{visibility:visible}
+  .tabbar{display:none!important}
+  body.catoff main.app{grid-template-columns:minmax(0,1fr)}
+  body.catoff #cat{display:none}
+  body.catoff #viewer{grid-area:1/1}
+}
+#viewer{container-type:inline-size}
+.vgrid{display:flex;flex-direction:column;gap:12px;max-width:1180px;margin:0 auto}
+.info{display:contents}
+.vhead{order:1;display:grid;gap:8px}#tabs{order:2}#alts{order:3}.stage{order:4}#note{order:5}#concept{order:6}#moves{order:7}#videa{order:8}#rating{order:9}
+.stage{display:grid;gap:10px;width:min(100%,max(280px,var(--bh)));margin-inline:auto}
+@container (max-width:759px){
+  #viewer #tabs,#viewer #alts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:calc(-1 * var(--sl)) calc(-1 * var(--sr));padding-inline:var(--sl) var(--sr)}
+  #tabs::-webkit-scrollbar,#alts::-webkit-scrollbar{display:none}
+  #viewer #tabs button,#viewer #alts>*{flex:none;white-space:nowrap}
+  #viewer #vname{font-size:22px}
+  #vfam{display:none}
+  #viewer .ctl{flex-wrap:nowrap}
+  #viewer .ctl button{flex:1 1 0;padding:0}
+  #viewer .ctl .txt{flex:2.4 1 0;font-size:14px}
+}
+@container (min-width:760px){
+  .vgrid{display:grid;grid-template-columns:auto minmax(340px,1fr);column-gap:28px;align-items:start}
+  .stage{grid-column:1;grid-row:1;position:sticky;top:0;width:min(calc(100cqw - 400px),max(320px,var(--bh)))}
+  #vname{font-size:clamp(22px,2.6cqw,30px)}
+  .info{grid-column:2;grid-row:1;display:grid;gap:12px}
+  .vhead{order:1}#videa{order:2}#tabs{order:3}#alts{order:4}#note{order:5}#concept{order:6}#moves{order:7}#rating{order:8}
+}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
+.tag{border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-weight:500}
+.tag.w{background:#fff;color:#17140f;border-color:#cfc4b6}.tag.b{background:#17140f;color:#fff;border-color:#17140f}
+.tag.bad{border-color:var(--acc);color:var(--acc)}.tag.risk{border-color:#c98a1a;color:#c98a1a}
+#vname{font-size:clamp(24px,5vw,34px);hyphens:auto;overflow-wrap:break-word}
+#bRep{flex:none;margin-left:auto;border:1px solid var(--line);background:none;border-radius:99px;min-height:36px;padding:4px 12px;font-size:13px;font-weight:500;color:var(--ink)}
+#bRep[aria-pressed=true]{background:#f3c64a;border-color:#f3c64a;color:#17140f}
+#videa{margin:0;color:var(--mute)}
+#rating{display:grid;gap:6px;background:var(--surf);border-radius:12px;padding:10px 14px;font-size:14px}
+#rating .row{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+#rating .k{color:var(--mute)}
+.bars{display:inline-flex;gap:2px;vertical-align:middle}
+.bars i{width:9px;height:9px;border-radius:2px;background:var(--line)}
+.bars i.on{background:var(--ink)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:none;border-radius:10px;padding:8px 12px;min-height:44px;font-weight:500}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs .trap[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+#alts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px}
+#alts .lab{color:var(--mute);margin-right:2px}
+.alt{border:1px solid var(--line);background:none;border-radius:99px;padding:5px 11px;min-height:36px;font-size:13px;font-weight:500;display:inline-flex;gap:6px;align-items:center}
+.alt::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--side);flex:none}
+.alt.mistake::before{background:var(--ok)}.alt.own::before{background:var(--acc)}
+.alt[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#board{position:relative;width:100%;aspect-ratio:1;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);border-radius:6px;overflow:hidden;container-type:inline-size;user-select:none;-webkit-user-select:none;touch-action:pan-y;box-shadow:0 0 0 6px var(--band)}
+.sq{position:relative;display:grid;place-items:center;background:var(--lt)}
+.sq.d{background:var(--dk)}
+.sq.f::after,.sq.t::after,.sq.sel::after,.sq.hint::after{content:"";position:absolute;inset:0;pointer-events:none}
+.sq.f::after{background:rgba(255,214,64,.5)}.sq.t::after{background:rgba(255,90,54,.45)}
+.sq.sel::after{box-shadow:inset 0 0 0 4px #2f6fdb}.sq.hint::after{box-shadow:inset 0 0 0 4px #2f6fdb;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+.pc{position:relative;z-index:1;font-size:10.4cqw;line-height:1;font-family:"Segoe UI Symbol","Apple Symbols","Noto Sans Symbols 2","DejaVu Sans",sans-serif;pointer-events:none}
+.pc.W{color:#fff;-webkit-text-stroke:.9cqw #1d1610;paint-order:stroke fill;text-shadow:0 .4cqw .5cqw rgba(0,0,0,.25)}
+.pc.B{color:#1d1610;-webkit-text-stroke:.3cqw #1d1610;text-shadow:0 .3cqw .5cqw rgba(0,0,0,.25)}
+.sq.t .pc{animation:pop .25s ease-out}
+@keyframes pop{from{transform:scale(.7);opacity:.4}}
+.co{position:absolute;font-size:2.6cqw;font-weight:700;line-height:1;opacity:.75;pointer-events:none}
+.co.r{top:3%;left:4%}.co.fl{bottom:3%;right:5%}
+.sq .co{color:var(--dk)}.sq.d .co{color:var(--lt)}
+#arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#board.bad{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.ctl{display:flex;gap:6px;flex-wrap:wrap}
+.ctl button{flex:1 1 44px;min-height:44px;border:1px solid var(--line);background:var(--surf);border-radius:10px;font-size:18px;font-weight:700}
+.ctl button:disabled{opacity:.35;cursor:default}
+.ctl .on{background:var(--acc);border-color:var(--acc);color:#fff}
+.ctl .txt{font-size:15px;flex:2 1 120px}
+#note{background:var(--surf);border-radius:12px;padding:14px 16px;min-height:92px}
+#note b{font-family:Unbounded,Onest,sans-serif;font-size:18px;margin-right:6px}
+#note.warn{box-shadow:inset 4px 0 0 var(--acc)}
+#note.ok{box-shadow:inset 4px 0 0 var(--ok)}
+#note.side{box-shadow:inset 4px 0 0 var(--side)}
+#note p{margin:6px 0 0}
+#note .key{margin-top:10px;padding:8px 10px;border-radius:8px;background:light-dark(#fff3cf,#3a2e12)}
+#note .key::before{content:"★ Почему этот ход: ";font-weight:700}
+#note .alttitle{font-weight:700}
+#note .branch{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+#note .branch span{color:var(--mute);font-size:13px}
+.mk{font-weight:700;color:var(--acc)}.mk.g{color:var(--ok)}
+#note .link{border:0;background:none;padding:0;color:var(--side);text-decoration:underline;font-weight:500}
+#moves{display:flex;flex-wrap:wrap;gap:2px 4px;font-size:15px}
+#moves button{border:0;background:none;border-radius:6px;padding:4px 6px;min-height:32px}
+#moves button.cur{background:var(--ink);color:var(--bg)}
+#moves button.pre{color:var(--mute)}
+#moves button.dev{box-shadow:inset 0 -2px 0 var(--side)}
+#moves .n{color:var(--mute);padding:4px 0 4px 4px;font-size:13px}
+#moves button.k{text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:3px}
+#moves button.star::after{content:"★";color:#d9a514;font-size:11px;vertical-align:super;margin-left:1px}
+#concept{display:grid;gap:12px;background:var(--surf);border-radius:12px;padding:16px 18px}
+#concept h4{margin:0;font-family:Unbounded,Onest,sans-serif;font-size:14px}
+#concept p,#concept ul,#concept ol{margin:0}
+#concept ul,#concept ol{padding-left:20px;display:grid;gap:4px}
+#concept .core{font-size:17px}
+#concept .keys button{border:0;background:none;padding:0;color:var(--side);font-weight:700;text-decoration:underline}
+</style>
+<main class="app">
+<section id="viewer" aria-label="Доска">
+ <div class="vgrid">
+  <div class="stage">
+   <div id="board" role="grid" aria-label="Шахматная доска"></div>
+   <div class="ctl">
+    <button id="bStart" aria-label="В начало">⏮&#xFE0E;</button>
+    <button id="bPrev" aria-label="Назад">‹</button>
+    <button id="bNext" aria-label="Вперёд">›</button>
+    <button id="bEnd" aria-label="В конец">⏭&#xFE0E;</button>
+    <button id="bPlay" aria-label="Автопроигрывание">▶</button>
+    <button id="bFlip" aria-label="Развернуть доску">⇅</button>
+    <button id="bTrain" class="txt">Тренировка</button>
+   </div>
+  </div>
+  <div class="info">
+   <div class="vhead">
+    <div class="meta"><span class="tag" id="vside"></span><span class="tag" id="veco"></span><span class="tag" id="vsound" hidden></span><span id="vfam"></span><button id="bRep" aria-pressed="false">☆ В репертуар</button></div>
+    <h2 id="vname"></h2>
+   </div>
+   <p id="videa"></p>
+   <div id="rating"></div>
+   <div class="tabs" id="tabs"></div>
+   <div id="alts"></div>
+   <div id="note" aria-live="polite"></div>
+   <div id="concept" hidden></div>
+   <div id="moves"></div>
+  </div>
+ </div>
+</section>
+
+<style>
+#cat{display:grid;gap:18px}
+.tools{display:grid;gap:10px}
+#q{width:100%;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surf);color:var(--ink);min-height:44px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;align-items:center}
+.chips .lab{flex:none;color:var(--mute);font-size:13px;margin-right:2px}
+.chips button{flex:none;border:1px solid var(--line);background:none;border-radius:99px;padding:8px 14px;min-height:40px;font-size:14px;font-weight:500;white-space:nowrap}
+.chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.fam h3{font-size:18px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}
+.fam h3 small{font-family:Onest,sans-serif;font-size:14px;font-weight:500;color:var(--mute)}
+.hint{color:var(--mute);font-size:14px;margin:-4px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px}
+.card{text-align:start;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:12px 14px;display:grid;gap:4px;min-height:44px}
+.card:hover{border-color:var(--mute)}
+.card.cur{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.card .top{display:flex;justify-content:space-between;gap:8px;align-items:start}
+.card strong{font-weight:700;line-height:1.25}
+.card .rank{font-family:Unbounded,Onest,sans-serif;font-size:12px;color:var(--mute);margin-right:6px}
+.card .mv{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .bot{display:flex;gap:6px;font-size:12px;align-items:center;flex-wrap:wrap}
+.dot{width:12px;height:12px;border-radius:50%;border:1.5px solid #8a7d70;flex:none;margin-top:5px}
+.dot.w{background:#fff}.dot.b{background:#17140f}
+.lbl{border-radius:6px;padding:1px 6px;background:var(--surf);color:var(--mute)}
+.lbl.tr{color:var(--acc)}.lbl.ok{color:var(--ok);font-weight:700}.lbl.due{color:#fff;background:var(--side);font-weight:700}
+.lbl.d1,.lbl.d2{color:var(--ok)}.lbl.d4,.lbl.d5{color:var(--acc)}.lbl.rep{background:#f3c64a;color:#17140f}
+#empty{color:var(--mute)}
+#cover{background:var(--surf);border-radius:12px;padding:14px 16px;display:grid;gap:8px;font-size:14px}
+#cover h3{font-size:16px}
+#cover .gap{color:var(--acc)}#cover .okc{color:var(--ok)}
+#map{overflow-x:auto;margin-inline:calc(-1 * var(--sl)) calc(-1 * var(--sr));padding-inline:var(--sl) var(--sr)}
+#map svg{width:100%;min-width:560px;height:auto;display:block}
+#cat .tools{position:sticky;top:-16px;z-index:3;background:var(--bg);margin:-16px calc(-1 * var(--sr)) 0 calc(-1 * var(--sl));padding:16px var(--sr) 10px var(--sl);border-bottom:1px solid var(--line)}
+@media(min-width:1100px){
+  #cat .tools{position:static;margin:0;padding:0;border:0}
+  #map{margin-inline:-16px;padding-inline:16px}
+  .chips{flex-wrap:wrap;overflow:visible}
+  .chips{gap:5px}
+  .chips button{min-height:30px;padding:3px 10px;font-size:13px}
+  .grid{grid-template-columns:1fr}
+}
+.tabbar{flex:none;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);background:var(--bg);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.tabbar button{position:relative;border:0;background:none;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px;font-weight:500;color:var(--mute)}
+.tabbar i{font-style:normal;font-size:24px;line-height:1;font-family:"Apple Symbols","Segoe UI Symbol","Noto Sans Symbols 2",sans-serif}
+.tabbar button[aria-pressed=true]{color:var(--acc)}
+#navdue{position:absolute;top:6px;left:calc(50% + 10px);min-width:18px;height:18px;border-radius:9px;padding:0 5px;background:var(--side);color:#fff;font-size:11px;font-weight:700;line-height:18px}
+#map text{font:10.5px Onest,sans-serif;fill:var(--ink)}
+#map .ax{font-size:12px;fill:var(--mute)}
+#map circle{cursor:pointer;stroke:#8a7d70;stroke-width:1}
+#map g:hover text{font-weight:700}
+footer{color:var(--mute);font-size:13px;padding:8px 0;text-align:center}
+@media(pointer:coarse){footer .kbd{display:none}}
+</style>
+<section id="cat" aria-label="Каталог дебютов">
+  <div class="tools">
+    <input id="q" type="search" placeholder="Поиск: название, ECO или ходы (например, Кf3)" autocomplete="off" aria-label="Поиск дебюта">
+    <div class="chips" id="chips"></div>
+    <div class="chips" id="sorts"></div>
+  </div>
+  <div id="cover" hidden></div>
+  <div id="list"></div>
+  <p id="empty" hidden>Ничего не найдено.</p>
+  <footer>Нотация русская: Кр — король, Ф — ферзь, Л — ладья, С — слон, К — конь. Свайп по доске листает ходы<span class="kbd">, клавиши ← → Home End тоже; / — поиск, [ — свернуть каталог</span>. В тренировке коснитесь фигуры, затем поля. <span id="srcnote"></span></footer>
+</section>
+</main>
+<nav class="tabbar" aria-label="Разделы"><button data-view="board" aria-pressed="true"><i>♞&#xFE0E;</i>Доска</button><button data-view="cat" aria-pressed="false"><i>☰&#xFE0E;</i>Каталог<span id="navdue" hidden></span></button></nav>
+
+<script src="data.js"></script>
+<script src="difficulty.js"></script>
+<script src="popularity.js"></script>
+<script src="variations.js"></script>
+<script src="concepts.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const F='abcdefgh', GL={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+const DIFFS=typeof DIFF!=='undefined'?DIFF:{}, POPS=typeof POP!=='undefined'?POP:null, VARS=typeof VAR!=='undefined'?VAR:{}, CONCEPTS=typeof CONCEPT!=='undefined'?CONCEPT:{};
+const popSource=POPS?(POPS.club||POPS.masters):null;
+const DAY=864e5, INTERVALS=[0,1,3,7,16,35,80];
+const KIND={side:'Побочный вариант',mistake:'Ошибка соперника',own:'Типичная ошибка'};
+const SOUND=['сомнительный','рискованный','надёжный'];
+
+for(const o of OP){
+  const v=VARS[o.id]||{ext:[],alts:[]};
+  o.main=[...o.line,...v.ext];o.alts=v.alts;o.concept=CONCEPTS[o.id]||null;
+  o.keyPly=new Map((o.concept?.keys||[]).map(([p,t])=>[p,t]));
+  const d=DIFFS[o.id];
+  o.diff=d?{theory:d[0],sharp:d[1],strategy:d[2],sound:d[3],avg:(d[0]+d[1]+d[2])/3}:null;
+  o.pop=popSource?.ops?.[o.id]||null;
+  o.popM=POPS?.masters?.ops?.[o.id]||null;
+  o.popC=POPS?.club?.ops?.[o.id]||null;
+}
+const ranked=OP.filter(o=>o.pop&&o.pop.n).sort((a,b)=>a.pop.share-b.pop.share);
+ranked.forEach((o,i)=>o.popPct=ranked.length>1?i/(ranked.length-1):1);
+for(const o of OP){
+  const easy=o.diff?1-(o.diff.avg-1)/4:.5;
+  const soundK=o.diff?[.55,.85,1][o.diff.sound]:1;
+  o.startScore=((o.popPct??0)*.5+easy*.5)*soundK;
+}
+
+const byId=Object.fromEntries(OP.map(o=>[o.id,o]));
+const famName=Object.fromEntries(FAM.map(f=>[f[0],f[1]]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ru=s=>s.replace('O-O-O','0-0-0').replace('O-O','0-0').replace(/K/g,'Кр').replace(/Q/g,'Ф').replace(/R/g,'Л').replace(/B/g,'С').replace(/N/g,'К');
+const num=i=>(i%2?((i+1)/2)+'.':((i/2))+'...');
+const pct=(x,d=1)=>(x*100).toLocaleString('ru-RU',{maximumFractionDigits:x<.01?2:d,minimumFractionDigits:0})+'%';
+const diffLabel=a=>a<=1.8?'легко':a<=2.8?'средне':a<=3.8?'сложно':'очень сложно';
+const diffCls=a=>a<=1.8?1:a<=2.8?2:a<=3.8?4:5;
+const bars=v=>`<span class="bars" aria-label="${v} из 5">${[1,2,3,4,5].map(i=>`<i class="${i<=v?'on':''}"></i>`).join('')}</span>`;
+const markHtml=m=>m?`<span class="mk${/!/.test(m)&&!/\?/.test(m)?' g':''}">${esc(m)}</span>`:'';
+
+let S={id:'italian',tab:'line',alt:0,ply:0,flip:false,filter:'all',q:'',sort:'fam'};
+let train=null, timer=null;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let srs=store.get('chessref.srs',null);
+if(!srs){srs={};for(const id of store.get('chessref.learned',[]))srs[id]={lvl:1,due:Date.now(),last:Date.now()};store.set('chessref.srs',srs)}
+let rep=new Set(store.get('chessref.rep',[]));
+const isLearned=id=>(srs[id]?.lvl||0)>=1;
+const isDue=id=>isLearned(id)&&srs[id].due<=Date.now();
+const snap=()=>window.claude?.hot?.snapshot?.(()=>({S}));
+
+const op=()=>byId[S.id];
+const curAlt=()=>S.tab==='alt'?op().alts[S.alt]:null;
+function line(){
+  const o=op();
+  if(S.tab==='trap'&&o.trap)return o.trap.line;
+  const a=curAlt();
+  if(a)return [...o.main.slice(0,a.after+1),...a.plies];
+  return o.main;
+}
+const bottom=()=>((op().side==='b')!==S.flip)?'b':'w';
+const fenMap=fen=>{const m={};fen.split('/').forEach((r,ri)=>{let f=0;for(const ch of r){if(ch>='1'&&ch<='8')f+=+ch;else{m[F[f]+(8-ri)]=ch;f++}}});return m};
+const xy=sq=>{let c=F.indexOf(sq[0]),r=8-(+sq[1]);if(bottom()==='b'){c=7-c;r=7-r}return[c+.5,r+.5]};
+
+function buildBoard(){
+  const b=bottom(), cells=[];
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const fi=b==='w'?c:7-c, rk=b==='w'?8-r:r+1, sq=F[fi]+rk, dark=(fi+rk)%2===0;
+    cells.push(`<div class="sq${dark?' d':''}" data-sq="${sq}" role="gridcell">${c===0?`<span class="co r">${rk}</span>`:''}${r===7?`<span class="co fl">${F[fi]}</span>`:''}</div>`);
+  }
+  $('#board').innerHTML=cells.join('')+'<svg id="arrow" viewBox="0 0 8 8"><defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto"><path d="M0 0L10 5L0 10z" fill="rgba(255,90,54,.85)"/></marker><marker id="ah2" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto"><path d="M0 0L10 5L0 10z" fill="rgba(47,111,219,.6)"/></marker></defs><g id="altarrows"></g><line id="al" stroke="rgba(255,90,54,.85)" stroke-width=".16" stroke-linecap="round" marker-end="url(#ah)" visibility="hidden"/></svg>';
+  $('#board').dataset.b=b;
+}
+function arrowCoords(f,t){const[a,b]=xy(f),[c,d]=xy(t),dx=c-a,dy=d-b,len=Math.hypot(dx,dy),k=(len-.38)/len;return[a,b,a+dx*k,b+dy*k]}
+
+function branchesHere(){
+  if(train||S.tab!=='line')return[];
+  return op().alts.map((a,i)=>({a,i})).filter(({a})=>a.after===S.ply);
+}
+
+function drawBoard(){
+  if($('#board').dataset.b!==bottom())buildBoard();
+  const L=line(), p=L[S.ply], m=fenMap(p.fen);
+  for(const el of $('#board').querySelectorAll('.sq')){
+    const sq=el.dataset.sq, pc=m[sq];
+    el.querySelector('.pc')?.remove();
+    if(pc){const s=document.createElement('span');s.className='pc '+(pc===pc.toUpperCase()?'W':'B');s.textContent=GL[pc.toLowerCase()]+'\uFE0E';el.prepend(s)}
+    el.classList.toggle('f',S.ply>0&&sq===p.f);el.classList.toggle('t',S.ply>0&&sq===p.t);
+    el.classList.toggle('sel',!!train&&train.sel===sq);el.classList.toggle('hint',!!train&&train.hint===sq);
+  }
+  const al=$('#al');
+  if(S.ply>0){const[x1,y1,x2,y2]=arrowCoords(p.f,p.t);al.setAttribute('x1',x1);al.setAttribute('y1',y1);al.setAttribute('x2',x2);al.setAttribute('y2',y2);al.setAttribute('visibility','visible')}
+  else al.setAttribute('visibility','hidden');
+  $('#altarrows').innerHTML=branchesHere().map(({a})=>{const q=a.plies[0],[x1,y1,x2,y2]=arrowCoords(q.f,q.t);return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(47,111,219,.6)" stroke-width=".12" stroke-dasharray=".25 .15" stroke-linecap="round" marker-end="url(#ah2)"/>`}).join('');
+}
+
+function keyNote(ply){
+  const o=op(), a=curAlt();
+  if(S.tab==='trap')return'';
+  if(a&&ply>a.after)return'';
+  const t=o.keyPly.get(ply);
+  return t?`<p class="key">${esc(t)}</p>`:'';
+}
+
+function branchNote(){
+  const list=branchesHere();
+  if(!list.length)return'';
+  return `<div class="branch"><span>А если…</span>${list.map(({a,i})=>`<button class="alt ${a.kind}" data-alt="${i}">${esc(num(a.after+1)+' '+ru(a.plies[0].san))}${a.plies[0].m?esc(a.plies[0].m):''} · ${esc(a.name)}</button>`).join('')}</div>`;
+}
+
+function drawNote(msg,cls){
+  const o=op(), L=line(), p=L[S.ply], n=$('#note'), a=curAlt();
+  n.className=cls||'';
+  if(msg){n.innerHTML=msg;return}
+  if(S.ply===0){
+    if(S.tab==='trap'){n.className='warn';n.innerHTML=`<b>${esc(o.trap.name)}</b><p>${esc(o.trap.for)}. Пройдите линию и посмотрите, как работает ловушка.</p>`}
+    else n.innerHTML=`<b>Начальная позиция</b><p>Нажмите › или «Тренировка», чтобы самому вспомнить ходы ${o.side==='w'?'белых':'чёрных'}.</p>${branchNote()}`;
+    return;
+  }
+  const end=S.ply===L.length-1;
+  let head='';
+  if(a){
+    n.className=a.kind==='own'?'warn':a.kind==='mistake'?'ok':'side';
+    if(S.ply===a.after+1)head=`<p class="alttitle">${esc(KIND[a.kind])}: ${esc(a.name)}</p>${a.note?`<p>${esc(a.note)}</p>`:''}`;
+    if(S.ply<=a.after)head=`<p style="color:var(--mute)">Ответвление «${esc(a.name)}» начнётся после ${esc(num(a.after)+' '+ru(L[a.after].san))}</p>`;
+  }
+  const link=a?.link&&end?`<p>Подробно этот дебют: <button class="link" data-goto="${a.link}">${esc(byId[a.link].name)}</button></p>`:'';
+  const endNote=end&&(S.tab==='line'||a)?`<p style="color:var(--mute)">Конец линии. Проверьте себя в тренировке${S.tab==='line'&&o.concept?' или откройте «Суть»':''}.</p>`:'';
+  n.innerHTML=`${head}<b>${num(S.ply)} ${esc(ru(p.san))}</b>${markHtml(p.m)}${p.n?`<p>${esc(p.n)}</p>`:''}${keyNote(S.ply)}${link}${endNote}${branchNote()}`;
+  if(S.tab==='trap'&&/#/.test(p.san))n.className='warn';
+}
+
+function drawMoves(){
+  const L=line(), out=[], a=curAlt(), o=op();
+  const last=train?S.ply:L.length-1;
+  for(let i=1;i<=last;i++){
+    if(i%2)out.push(`<span class="n">${(i+1)/2}.</span>`);
+    const cls=[i===S.ply?'cur':'',S.tab==='trap'&&L[i].n?'k':'',a&&i<=a.after?'pre':'',a&&i===a.after+1?'dev':'',S.tab!=='trap'&&(!a||i<=a.after)&&o.keyPly.has(i)?'star':''].filter(Boolean).join(' ');
+    out.push(`<button data-i="${i}" class="${cls}">${esc(ru(L[i].san))}${L[i].m?esc(L[i].m):''}</button>`);
+  }
+  $('#moves').innerHTML=out.join('');
+}
+
+function drawRating(){
+  const o=op(), r=$('#rating'), rows=[];
+  if(o.popM||o.popC){
+    const parts=[];
+    if(o.popC)parts.push(`<span><span class="k">Любители:</span> ${pct(o.popC.share)} партий</span>`);
+    if(o.popM)parts.push(`<span><span class="k">Мастера:</span> ${pct(o.popM.share)} партий</span>`);
+    if(o.pop)parts.push(`<span><span class="k">Выбирают в этой позиции:</span> ${pct(o.pop.choice,0)}</span>`);
+    if(o.pop?.score!=null)parts.push(`<span><span class="k">Очки ${o.side==='w'?'белых':'чёрных'}:</span> ${pct(o.pop.score,0)}</span>`);
+    rows.push(`<div class="row">${parts.join('')}</div>`);
+  }
+  if(o.diff){
+    const d=o.diff;
+    rows.push(`<div class="row"><span><span class="k">Сложность:</span> <b>${diffLabel(d.avg)}</b></span><span><span class="k">Теория</span> ${bars(d.theory)}</span><span><span class="k">Острота</span> ${bars(d.sharp)}</span><span><span class="k">Стратегия</span> ${bars(d.strategy)}</span></div>`);
+  }
+  r.innerHTML=rows.join('');r.hidden=!rows.length;
+  const s=$('#vsound');
+  if(o.diff&&o.diff.sound<2){s.hidden=false;s.textContent=SOUND[o.diff.sound];s.className='tag '+(o.diff.sound===0?'bad':'risk');s.title=o.diff.sound===0?'Объективно сомнительный дебют: против точной игры даёт худшую позицию':'Рискованный дебют: при точной игре соперника позиция чуть хуже или очень обоюдоострая'}
+  else s.hidden=true;
+}
+
+function drawHead(){
+  const o=op();
+  $('#vname').textContent=o.name;$('#videa').textContent=o.idea;
+  const vs=$('#vside');vs.textContent=o.side==='w'?'За белых':'За чёрных';vs.className='tag '+o.side;
+  $('#veco').textContent=o.eco;$('#vfam').textContent=famName[o.fam];
+  const inRep=rep.has(o.id);$('#bRep').setAttribute('aria-pressed',inRep);$('#bRep').textContent=inRep?'★ В репертуаре':'☆ В репертуар';
+  const tab=(k,l,c='')=>`<button data-tab="${k}" class="${c}" aria-pressed="${S.tab===k||(k==='line'&&S.tab==='alt')}">${l}</button>`;
+  $('#tabs').innerHTML=tab('line','Основная линия')+(o.concept?tab('concept','Суть'):'')+(o.trap?tab('trap',`Ловушка: ${esc(o.trap.name)}`,'trap'):'');
+  $('#alts').innerHTML=o.alts.length?`<span class="lab">Варианты:</span>`+o.alts.map((a,i)=>`<button class="alt ${a.kind}" data-alt="${i}" aria-pressed="${S.tab==='alt'&&S.alt===i}" aria-label="${esc(KIND[a.kind]+': '+num(a.after+1)+' '+ru(a.plies[0].san)+' '+a.name)}">${esc(num(a.after+1)+' '+ru(a.plies[0].san))}${a.plies[0].m?esc(a.plies[0].m):''} ${esc(a.name)}</button>`).join(''):'';
+  drawRating();
+}
+
+function drawConcept(){
+  const c=op().concept, box=$('#concept'), show=S.tab==='concept'&&!!c;
+  box.hidden=!show;$('#note').hidden=show;$('#moves').hidden=show;
+  if(!show)return;
+  const li=a=>(a||[]).map(x=>`<li>${esc(x)}</li>`).join('');
+  const L=op().main;
+  box.innerHTML=`<p class="core">${esc(c.core)}</p>`+
+    `<h4>План ${op().side==='w'?'белых':'чёрных'}</h4><ol>${li(c.plan)}</ol>`+
+    `<h4>Чего добивается соперник</h4><ul>${li(c.opp)}</ul>`+
+    (c.keys.length?`<h4>Ключевые ходы</h4><ul class="keys">${c.keys.map(([p,t])=>`<li><button data-key="${p}">${esc(num(p)+' '+ru(L[p].san))}</button> — ${esc(t)}</li>`).join('')}</ul>`:'')+
+    (c.maneuvers?.length?`<h4>Типичные манёвры</h4><ul>${li(c.maneuvers)}</ul>`:'')+
+    `<h4>Чего не делать</h4><ul>${li(c.avoid)}</ul>`+
+    `<h4>Куда ведёт</h4><p>${esc(c.goal)}</p>`;
+}
+
+function drawCtl(){
+  const L=line(), t=!!train, a=curAlt();
+  $('#bStart').disabled=$('#bPrev').disabled=t||S.ply===0;
+  $('#bNext').disabled=$('#bEnd').disabled=t||S.ply===L.length-1;
+  $('#bPlay').disabled=t;$('#bPlay').textContent=timer?'❚❚':'▶';$('#bPlay').classList.toggle('on',!!timer);
+  $('#bTrain').textContent=t?'Выйти ✕':'Тренировка';$('#bTrain').setAttribute('aria-label',t?'Выйти из тренировки':'Тренировка');$('#bTrain').classList.toggle('on',t);
+  $('#bTrain').disabled=S.tab==='trap'||(a&&a.kind==='own');
+}
+
+function draw(){drawBoard();drawMoves();drawCtl();drawConcept();if(!train)drawNote();snap()}
+function go(i){const L=line();S.ply=Math.max(0,Math.min(L.length-1,i));draw()}
+function setView(v){
+  document.body.dataset.view=v;
+  for(const b of document.querySelectorAll('.tabbar [data-view]'))b.setAttribute('aria-pressed',b.dataset.view===v);
+}
+function stopPlay(){clearInterval(timer);timer=null}
+
+function select(id,keepScroll){
+  if(!byId[id])return;
+  stopPlay();train=null;
+  S.id=id;S.tab='line';S.alt=0;S.ply=0;S.flip=false;
+  drawHead();draw();drawList();
+  try{localStorage.setItem('chessref.last',id)}catch(e){}
+  if(location.hash.slice(1)!==id)history.replaceState(null,'','#'+id);
+  if(!keepScroll){setView('board');$('#viewer').scrollTo({top:0,behavior:'smooth'})}
+}
+function openAlt(i){stopPlay();train=null;S.tab='alt';S.alt=i;S.ply=op().alts[i].after+1;drawHead();draw()}
+
+const mover=i=>i%2?'w':'b';
+function startTrain(){
+  stopPlay();
+  if(S.tab==='concept')S.tab='line';
+  S.ply=0;train={sel:null,hint:null,err:0,total:0,deviated:null};drawHead();draw();auto();
+}
+function maybeDeviate(){
+  if(S.tab!=='line')return null;
+  const o=op(), opts=o.alts.map((a,i)=>({a,i})).filter(({a})=>a.after===S.ply&&a.kind!=='own'&&mover(a.after+1)!==o.side);
+  if(!opts.length||Math.random()>.45)return null;
+  const pick=opts[Math.floor(Math.random()*opts.length)];
+  S.tab='alt';S.alt=pick.i;train.deviated=pick.a;drawHead();
+  return pick.a;
+}
+function auto(){
+  const L0=line();
+  if(S.ply>=L0.length-1)return finish();
+  if(mover(S.ply+1)!==op().side){
+    const dev=maybeDeviate();
+    drawNote(dev?`<b>Соперник отклонился!</b><p>${esc(KIND[dev.kind])}: ${esc(dev.name)}. Ответьте правильно.</p>`:`<b>Ход соперника…</b>`,dev?'side':'');
+    setTimeout(()=>{if(!train)return;S.ply++;draw();auto()},dev?1100:450);
+    return;
+  }
+  const L=line();
+  const prev=S.ply>0?`<p style="color:var(--mute)">${num(S.ply)} ${esc(ru(L[S.ply].san))} — ${esc(L[S.ply].n||'')}</p>`:'';
+  drawNote(`<b>Ваш ход</b><p>Найдите продолжение за ${op().side==='w'?'белых':'чёрных'}: коснитесь фигуры, затем поля.</p>${prev}`,train.deviated?'side':'');
+}
+function finish(){
+  const id=S.id, rec=srs[id]||{lvl:0,due:0,last:0}, errs=train.total;
+  rec.lvl=errs===0?Math.min(rec.lvl+1,INTERVALS.length-1):errs<=2?Math.max(1,rec.lvl):1;
+  rec.last=Date.now();rec.due=Date.now()+INTERVALS[rec.lvl]*DAY;srs[id]=rec;store.set('chessref.srs',srs);
+  const days=INTERVALS[rec.lvl];
+  drawList();drawProg();
+  drawNote(`<b>Линия пройдена ✓</b><p>${train.deviated?`Вы справились с отклонением «${esc(train.deviated.name)}». `:''}Ошибок: ${errs}. ${days?`Следующее повторение через ${days} ${days===1?'день':days<5?'дня':'дней'}.`:'Повторите сегодня ещё раз.'}</p>`,'ok');
+  train=null;drawCtl();
+}
+function tap(sq){
+  if(!train)return;
+  const L=line();if(S.ply>=L.length-1||mover(S.ply+1)!==op().side)return;
+  const exp=L[S.ply+1], m=fenMap(L[S.ply].fen), pc=m[sq], mine=pc&&((pc===pc.toUpperCase())===(op().side==='w'));
+  if(!train.sel){if(mine){train.sel=sq;drawBoard()}return}
+  if(sq===train.sel){train.sel=null;drawBoard();return}
+  if(mine&&!(train.sel===exp.f&&sq===exp.t)){train.sel=sq;drawBoard();return}
+  if(train.sel===exp.f&&sq===exp.t){train.sel=null;train.hint=null;train.err=0;S.ply++;draw();auto();return}
+  train.err++;train.total++;train.sel=null;
+  const b=$('#board');b.classList.remove('bad');void b.offsetWidth;b.classList.add('bad');
+  if(train.err>=2)train.hint=exp.f;
+  drawBoard();
+  drawNote(`<b>Не тот ход</b><p>${train.err>=2?'Подсказка: нужная фигура подсвечена синим.':'Попробуйте ещё раз.'}</p>`,'warn');
+}
+
+const chipsDef=()=>[['all','Все'],['w','За белых'],['b','За чёрных'],['easy','Для новичка'],['due',`К повторению${dueCount()?' · '+dueCount():''}`],['rep',`Мой репертуар${rep.size?' · '+rep.size:''}`],...FAM.map(f=>[f[0],f[1]])];
+const sortsDef=[['fam','По семействам'],['start','С чего начать'],['pop','Популярные'],['simple','Простые'],['map','Карта']];
+const dueCount=()=>OP.filter(o=>isDue(o.id)).length;
+function drawChips(){
+  $('#chips').innerHTML=chipsDef().map(([k,l])=>`<button data-f="${k}" aria-pressed="${S.filter===k}">${esc(l)}</button>`).join('');
+  $('#sorts').innerHTML='<span class="lab">Порядок:</span>'+sortsDef.map(([k,l])=>`<button data-s="${k}" aria-pressed="${S.sort===k}">${esc(l)}</button>`).join('');
+}
+const preview=o=>o.line.slice(1,7).map((p,i)=>(i%2?'':((i/2+1)+'.'))+ru(p.san)).join(' ');
+const norm=s=>s.toLowerCase().replace(/ё/g,'е');
+function passFilter(o){
+  const f=S.filter;
+  if(f==='all')return true;
+  if(f==='w'||f==='b')return o.side===f;
+  if(f==='easy')return o.diff&&o.diff.avg<=2.4&&o.diff.theory<=2&&o.diff.sound===2;
+  if(f==='due')return isDue(o.id);
+  if(f==='rep')return rep.has(o.id);
+  return o.fam===f;
+}
+function visible(){
+  const q=norm(S.q.trim());
+  return OP.filter(o=>passFilter(o)&&(!q||norm(o.name+' '+o.eco+' '+preview(o)+' '+(o.trap?o.trap.name:'')+' '+o.alts.map(a=>a.name).join(' ')).includes(q)));
+}
+function card(o,rank){
+  const d=o.diff, lv=d?diffCls(d.avg):0;
+  return `<button class="card${o.id===S.id?' cur':''}" data-id="${o.id}"><span class="top"><strong>${rank?`<span class="rank">${rank}</span>`:''}${esc(o.name)}</strong><span class="dot ${o.side}" title="${o.side==='w'?'За белых':'За чёрных'}"></span></span><span class="mv">${esc(preview(o))}</span><span class="bot"><span class="lbl">${o.eco}</span>${d?`<span class="lbl d${lv}">${diffLabel(d.avg)}</span>`:''}${o.pop?`<span class="lbl" title="Доля партий">${pct(o.pop.share)}</span>`:''}${d&&d.sound===0?'<span class="lbl tr">сомнительный</span>':''}${o.trap?'<span class="lbl tr">ловушка</span>':''}${o.alts.length?`<span class="lbl">вариантов: ${o.alts.length}</span>`:''}${rep.has(o.id)?'<span class="lbl rep">★</span>':''}${isDue(o.id)?'<span class="lbl due">повторить</span>':isLearned(o.id)?'<span class="lbl ok">✓ изучено</span>':''}</span></button>`;
+}
+function drawMap(vis){
+  const W=680,H=560,P=44;
+  const pts0=vis.filter(o=>o.diff&&o.pop&&o.pop.share>0);
+  if(!pts0.length)return'<p class="hint">Нет данных о популярности.</p>';
+  const logs=pts0.map(o=>Math.log10(o.pop.share)),lo=Math.min(...logs),hi=Math.max(...logs);
+  const X=a=>P+(a-1)/4*(W-2*P), Y=s=>H-P-(Math.log10(s)-lo)/((hi-lo)||1)*(H-2*P);
+  const short=n=>n.replace(/^Сицилианская, (вариант )?|^Французская, (вариант )?|^Каро-Канн, |^Испанская, |^Голландская, /,'').replace(/ \(.*\)$/,'');
+  const groups={};
+  const pts=pts0.map(o=>{const k=o.diff.avg.toFixed(2);groups[k]=(groups[k]||0)+1;return{o,k,x:X(o.diff.avg),y:Y(o.pop.share)}});
+  const seen={};
+  for(const p of pts){const n=groups[p.k];if(n>1){const i=seen[p.k]=(seen[p.k]||0)+1;p.x+=((i-1)/(n-1)-.5)*Math.min(26,4*n)}}
+  const boxes=pts.map(p=>[p.x-6,p.y-6,12,12]);
+  const hit=(b)=>boxes.some(c=>b[0]<c[0]+c[2]&&b[0]+b[2]>c[0]&&b[1]<c[1]+c[3]&&b[1]+b[3]>c[1]);
+  const order=[...pts].sort((a,b)=>(b.o.id===S.id)-(a.o.id===S.id)||b.o.pop.share-a.o.pop.share);
+  for(const p of order){
+    const t=short(p.o.name),w=t.length*5.6+4;
+    for(const [dx,anchor] of [[8,'start'],[-8,'end']]){
+      const bx=anchor==='start'?p.x+dx:p.x+dx-w, b=[bx,p.y-7,w,13];
+      if(bx<2||bx+w>W-2)continue;
+      if(p.o.id===S.id||!hit(b)){p.label={t,x:p.x+dx,anchor};boxes.push(b);break}
+    }
+  }
+  const ticks=[1,2,3,4,5].map(v=>`<line x1="${X(v)}" x2="${X(v)}" y1="${P}" y2="${H-P}" stroke="var(--line)"/><text class="ax" x="${X(v)}" y="${H-P+16}" text-anchor="middle">${v}</text>`).join('');
+  return `<p class="hint">Вверху — популярные, слева — простые. Лучший старт — зелёная зона. Наведите на точку, чтобы увидеть название; нажмите, чтобы открыть дебют.</p><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Карта дебютов: популярность и сложность">
+  <rect x="${P}" y="${P}" width="${X(2.4)-P}" height="${(H-2*P)/2.2}" fill="rgba(46,155,87,.10)" rx="8"/>
+  ${ticks}<text class="ax" x="${W/2}" y="${H-6}" text-anchor="middle">сложность →</text><text class="ax" transform="translate(12 ${H/2}) rotate(-90)" text-anchor="middle">популярность ${POPS?.club?'у любителей':'у мастеров'} →</text>
+  ${pts.map(p=>`<g data-id="${p.o.id}"><title>${esc(p.o.name)} · ${diffLabel(p.o.diff.avg)} · ${pct(p.o.pop.share)} партий</title><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.o.id===S.id?7:5}" fill="${p.o.side==='w'?'#fff':'#17140f'}" ${p.o.id===S.id?'stroke="var(--acc)" stroke-width="3"':''}/>${p.label?`<text x="${p.label.x.toFixed(1)}" y="${(p.y+3.5).toFixed(1)}" text-anchor="${p.label.anchor}"${p.o.id===S.id?' font-weight="700"':''}>${esc(p.label.t)}</text>`:''}</g>`).join('')}</svg>`;
+}
+function drawCover(){
+  const box=$('#cover');
+  if(S.filter!=='rep'){box.hidden=true;return}
+  box.hidden=false;
+  const mine=OP.filter(o=>rep.has(o.id));
+  if(!mine.length){box.innerHTML='<h3>Мой репертуар</h3><p>Пока пусто. Откройте дебют и нажмите «☆ В репертуар». Здесь появится проверка: на какие ходы соперника у вас есть ответ, а на какие нет.</p>';return}
+  const white=mine.filter(o=>o.side==='w'), black=mine.filter(o=>o.side==='b');
+  const first=o=>o.line[1].san, rows=[];
+  const firstMoves=[...new Set(white.map(first))];
+  if(!white.length)rows.push('<p class="gap">За белых: ничего не выбрано.</p>');
+  for(const fm of firstMoves){
+    const ws=white.filter(o=>first(o)===fm), covered=new Set(ws.flatMap(o=>[o.line[2].san,...o.alts.filter(a=>a.after===1).map(a=>a.plies[0].san)]));
+    const need={e4:['e5','c5','e6','c6','d5','d6'],d4:['d5','Nf6','f5'],c4:['e5','c5','Nf6'],Nf3:['d5','Nf6']}[fm]||[];
+    const miss=need.filter(x=>!covered.has(x));
+    rows.push(`<p><b>За белых: 1.${esc(ru(fm))}</b> — ${ws.map(o=>esc(o.name)).join(', ')}. ${miss.length?`<span class="gap">Нет ответа на: ${miss.map(x=>'1...'+esc(ru(x))).join(', ')}.</span>`:'<span class="okc">Главные ответы покрыты.</span>'}</p>`);
+  }
+  const vsE4=black.filter(o=>o.line[1].san==='e4'), vsD4=black.filter(o=>o.line[1].san==='d4');
+  rows.push(`<p><b>Против 1.e4:</b> ${vsE4.length?vsE4.map(o=>esc(o.name)).join(', '):'<span class="gap">ничего не выбрано</span>'}</p>`);
+  rows.push(`<p><b>Против 1.d4:</b> ${vsD4.length?vsD4.map(o=>esc(o.name)).join(', '):'<span class="gap">ничего не выбрано</span>'}</p>`);
+  rows.push('<p><b>Против 1.c4 и 1.Кf3:</b> <span style="color:var(--mute)">в справочнике пока нет защит за чёрных; часто подходит тот же набор ходов, что и против 1.d4.</span></p>');
+  const sideHoles=mine.flatMap(o=>o.alts.filter(a=>a.link&&!rep.has(a.link)).map(a=>`${esc(o.name)} → ${esc(a.name)}`));
+  if(sideHoles.length)rows.push(`<p><b>Стоит разобрать подробнее:</b> ${sideHoles.join('; ')}</p>`);
+  box.innerHTML='<h3>Мой репертуар</h3>'+rows.join('');
+}
+function drawList(){
+  const vis=visible();
+  drawCover();
+  if(S.sort==='map'){$('#list').innerHTML=`<div id="map">${drawMap(vis)}</div>`;$('#empty').hidden=vis.length>0;return}
+  if(S.sort==='fam'){
+    $('#list').innerHTML=FAM.map(([k,n,sub])=>{
+      const items=vis.filter(o=>o.fam===k);if(!items.length)return'';
+      return `<div class="fam"><h3>${esc(n)} <small>${esc(sub)} · ${items.length}</small></h3><div class="grid">${items.map(o=>card(o)).join('')}</div></div>`;
+    }).join('');
+  }else{
+    const cmp={start:(a,b)=>b.startScore-a.startScore,pop:(a,b)=>(b.pop?.share||0)-(a.pop?.share||0),simple:(a,b)=>(a.diff?.avg||9)-(b.diff?.avg||9)||(b.pop?.share||0)-(a.pop?.share||0)}[S.sort];
+    const hint={start:'Сочетание популярности и простоты; сомнительные дебюты опущены ниже.',pop:`Доля партий, где встречается дебют (${esc(popSource?.label||'')}).`,simple:'От простых к сложным: объём теории, острота и стратегическая сложность.'}[S.sort];
+    $('#list').innerHTML=`<div class="fam"><p class="hint">${hint}</p><div class="grid">${[...vis].sort(cmp).map((o,i)=>card(o,i+1)).join('')}</div></div>`;
+  }
+  $('#empty').hidden=vis.length>0;
+}
+function drawProg(){
+  const n=OP.filter(o=>isLearned(o.id)).length, d=dueCount();
+  $('#prog').textContent=`Изучено ${n} из ${OP.length}${d?` · повторить ${d}`:''}`;
+  $('#hcount').textContent=`${OP.length} дебютов`;
+  const nd=$('#navdue');nd.hidden=!d;nd.textContent=d;
+  drawChips();
+}
+
+$('#bStart').onclick=()=>go(0);$('#bPrev').onclick=()=>go(S.ply-1);
+$('#bNext').onclick=()=>go(S.ply+1);$('#bEnd').onclick=()=>go(line().length-1);
+$('#bFlip').onclick=()=>{S.flip=!S.flip;draw()};
+$('#bPlay').onclick=()=>{if(timer){stopPlay();drawCtl();return}if(S.tab==='concept'){S.tab='line';drawHead()}if(S.ply>=line().length-1)S.ply=0;timer=setInterval(()=>{if(S.ply>=line().length-1){stopPlay();drawCtl();return}go(S.ply+1)},1300);go(S.ply)};
+$('#bTrain').onclick=()=>{if(train){train=null;draw()}else startTrain()};
+$('#bRep').onclick=()=>{const id=S.id;rep.has(id)?rep.delete(id):rep.add(id);store.set('chessref.rep',[...rep]);drawHead();drawChips();drawList()};
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;stopPlay();train=null;const keep=b.dataset.tab==='concept'||(S.tab==='concept'&&b.dataset.tab==='line');S.tab=b.dataset.tab;if(!keep)S.ply=0;if(S.tab==='concept')S.ply=op().main.length-1;drawHead();draw()};
+$('#alts').onclick=e=>{const b=e.target.closest('[data-alt]');if(!b)return;const i=+b.dataset.alt;if(S.tab==='alt'&&S.alt===i){S.tab='line';S.ply=0;drawHead();draw()}else openAlt(i)};
+$('#note').onclick=e=>{const b=e.target.closest('[data-alt]');if(b){openAlt(+b.dataset.alt);return}const g=e.target.closest('[data-goto]');if(g)select(g.dataset.goto)};
+$('#concept').onclick=e=>{const b=e.target.closest('[data-key]');if(!b)return;S.tab='line';drawHead();go(+b.dataset.key);$('.stage').scrollIntoView({block:'nearest',behavior:'smooth'})};
+$('#moves').onclick=e=>{const b=e.target.closest('[data-i]');if(b&&!train){stopPlay();go(+b.dataset.i)}};
+$('#board').onclick=e=>{const c=e.target.closest('.sq');if(c)tap(c.dataset.sq)};
+let tx=null;
+$('#board').addEventListener('touchstart',e=>{tx=train?null:e.touches[0].clientX},{passive:true});
+$('#board').addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>40){stopPlay();go(S.ply+(dx<0?1:-1))}tx=null});
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='/'){e.preventDefault();setView('cat');setCat(true);$('#q').focus();return}
+  if(e.key==='['){setCat(document.body.classList.contains('catoff'));return}
+  if(train)return;
+  const to={ArrowRight:S.ply+1,ArrowLeft:S.ply-1,Home:0,End:line().length-1}[e.key];
+  if(to!==undefined){e.preventDefault();stopPlay();go(to)}
+});
+function setCat(open){
+  document.body.classList.toggle('catoff',!open);
+  const b=$('#bCat'), label=open?'Свернуть каталог':'Показать каталог';
+  b.setAttribute('aria-expanded',open);b.setAttribute('aria-label',label);b.title=label+'  [';
+  store.set('chessref.catOpen',open);
+}
+setCat(store.get('chessref.catOpen',true));
+$('#bCat').onclick=()=>setCat(document.body.classList.contains('catoff'));
+$('.tabbar').onclick=e=>{
+  const b=e.target.closest('[data-view]');if(!b)return;
+  const pane=b.dataset.view==='cat'?$('#cat'):$('#viewer');
+  if(document.body.dataset.view===b.dataset.view)pane.scrollTo({top:0,behavior:'smooth'});
+  else setView(b.dataset.view);
+};
+$('#list').onclick=e=>{const b=e.target.closest('[data-id]');if(b)select(b.dataset.id)};
+$('#chips').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;S.filter=b.dataset.f;drawChips();drawList();snap()};
+$('#sorts').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;S.sort=b.dataset.s;drawChips();drawList();snap()};
+$('#q').oninput=e=>{S.q=e.target.value;drawList();snap()};
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(byId[h]&&h!==S.id)select(h)});
+addEventListener('claude:export',e=>e.detail.setRows('#list',visible().map(o=>({'Дебют':o.name,'ECO':o.eco,'Сторона':o.side==='w'?'За белых':'За чёрных','Семейство':famName[o.fam],'Ходы':o.main.slice(1).map((p,i)=>(i%2?'':((i/2+1)+'.'))+ru(p.san)).join(' '),'Идея':o.idea,'Сложность':o.diff?diffLabel(o.diff.avg):'','Надёжность':o.diff?SOUND[o.diff.sound]:'','Доля партий':o.pop?pct(o.pop.share):'','Вариантов':o.alts.length,'Ловушка':o.trap?o.trap.name:'','Изучено':isLearned(o.id)?'да':'','В репертуаре':rep.has(o.id)?'да':''}))));
+
+function start(d){
+  if(d&&d.S&&byId[d.S.id])S={...S,...d.S};
+  else{const h=location.hash.slice(1);let last=null;try{last=localStorage.getItem('chessref.last')}catch(e){}S.id=byId[h]?h:(byId[last]?last:'italian')}
+  if(S.tab==='alt'&&!op().alts[S.alt])S.tab='line';
+  if(POPS)$('#srcnote').textContent=`Популярность: ${popSource.label}, база Lichess, данные на ${POPS.generated}.`;
+  $('#q').value=S.q;drawProg();drawHead();buildBoard();draw();drawList();
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>

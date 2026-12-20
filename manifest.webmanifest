@@ -1,0 +1,18 @@
+{
+  "name": "Дебютный справочник",
+  "short_name": "Дебюты",
+  "description": "70 шахматных дебютов: линии с пояснениями, ловушки, тренировка с интервальным повторением и сборщик репертуара.",
+  "lang": "ru",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14110e",
+  "theme_color": "#4a3020",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
